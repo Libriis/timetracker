@@ -220,16 +220,21 @@ export function buildInvoiceLines(entries, cfg) {
     let g = map.get(key);
     if (!g) {
       g = { client: e.client, project: e.project || '', task: e.task, free: !!e.free, billableMs: 0,
-        rate: getRate(e.client, e.task, rates, clientRates), vatPct: getVat(e.client, vat, clientVat) };
+        rate: getRate(e.client, e.task, rates, clientRates), vatPct: getVat(e.client, vat, clientVat), noteItems: [] };
       map.set(key, g);
     }
     g.billableMs += billableDuration(e, getRounding(e.client, rounding, clientRounding));
+    const n = (e.note || '').trim();
+    if (n) g.noteItems.push({ start: e.start || 0, text: n });
   }
   const lines = [...map.values()].map(g => {
     const hours = g.billableMs / 3600000;
     const net = g.free ? 0 : round2(hours * g.rate);
     const vatAmt = vatOf(net, g.vatPct);
+    // What was done: the entries' notes, oldest first, each text once.
+    const notes = [...new Set(g.noteItems.sort((a, b) => a.start - b.start).map(x => x.text))];
     return {
+      notes,
       desc: `${multiClient ? g.client + ' — ' : ''}${g.project ? g.project + ' — ' : ''}${g.task}${g.free ? ' (complimentary)' : ''}`,
       client: g.client, project: g.project, task: g.task, free: g.free,
       hours, rate: g.free ? 0 : g.rate, vatPct: g.vatPct, net, vatAmt, gross: round2(net + vatAmt),

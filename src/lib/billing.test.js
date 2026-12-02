@@ -146,6 +146,16 @@ describe('buildInvoiceLines', () => {
     expect(free).toBeTruthy();
     expect(free.net).toBe(0);
   });
+  it('collects the notes of each line, oldest first, each text once', () => {
+    const list = [
+      { client: 'RCT', task: 'Post-production', duration: H, start: 3, note: 'Before After' },
+      { client: 'RCT', task: 'Post-production', duration: H, start: 1, note: ' Školenie ' },
+      { client: 'RCT', task: 'Post-production', duration: H, start: 2, note: 'Before After' },
+      { client: 'RCT', task: 'Post-production', duration: H, start: 4 },
+    ];
+    const { lines } = buildInvoiceLines(list, cfg);
+    expect(lines[0].notes).toEqual(['Školenie', 'Before After']);
+  });
 });
 
 describe('billingTotals (the one rule for totals)', () => {
