@@ -11,6 +11,8 @@ import { clientMoney } from './logModel.js';
 // UI-only preference (never in backups): show the Hours column. Off hides it on screen,
 // in "Copy for Excel" and in the CSV, for invoices where the client should not see hours.
 const SHOW_HOURS_KEY = 'tracker:ui:invoiceLinesShowHours';
+// Show the Rate column, on screen, in the copy and in the CSV.
+const SHOW_RATE_KEY = 'tracker:ui:invoiceLinesShowRate';
 // Show the entries' notes (what was done) under each line, also in the copy and the CSV.
 const SHOW_NOTES_KEY = 'tracker:ui:invoiceLinesShowNotes';
 // Net only: hide VAT %, VAT and Gross, on screen, in the copy and in the CSV.
@@ -20,6 +22,8 @@ export function InvoiceLinesModal({ entries, rates, clientRates, vat, clientVat,
   const [includeFree, setIncludeFree] = useState(false);
   const [showHours, setShowHoursState] = useState(() => readUiPref(SHOW_HOURS_KEY, true) !== false);
   const setShowHours = (v) => { setShowHoursState(v); writeUiPref(SHOW_HOURS_KEY, v); };
+  const [showRate, setShowRateState] = useState(() => readUiPref(SHOW_RATE_KEY, true) !== false);
+  const setShowRate = (v) => { setShowRateState(v); writeUiPref(SHOW_RATE_KEY, v); };
   const [showNotes, setShowNotesState] = useState(() => readUiPref(SHOW_NOTES_KEY, false) === true);
   const setShowNotes = (v) => { setShowNotesState(v); writeUiPref(SHOW_NOTES_KEY, v); };
   const [netOnly, setNetOnlyState] = useState(() => readUiPref(NET_ONLY_KEY, false) === true);
@@ -50,11 +54,11 @@ export function InvoiceLinesModal({ entries, rates, clientRates, vat, clientVat,
   };
   const qty = (l) => dec(l.hours, hoursDp(l));
 
-  const header = ['Description', ...(showHours ? ['Hours'] : []), 'Rate (EUR/h)', 'Net (EUR)', ...(netOnly ? [] : ['VAT %', 'Gross (EUR)'])];
+  const header = ['Description', ...(showHours ? ['Hours'] : []), ...(showRate ? ['Rate (EUR/h)'] : []), 'Net (EUR)', ...(netOnly ? [] : ['VAT %', 'Gross (EUR)'])];
   const blanks = header.length - 1;
   // With notes on, each note is its own row under its line, text in the Description column only.
   const rows = lines.flatMap(l => [
-    [l.desc, ...(showHours ? [qty(l)] : []), dec(l.rate), dec(l.net), ...(netOnly ? [] : [String(l.vatPct), dec(l.gross)])],
+    [l.desc, ...(showHours ? [qty(l)] : []), ...(showRate ? [dec(l.rate)] : []), dec(l.net), ...(netOnly ? [] : [String(l.vatPct), dec(l.gross)])],
     ...(showNotes ? l.notes.map(n => [`  - ${n.replace(/[\t\r\n]+/g, ' ')}`, ...Array(blanks).fill('')]) : []),
   ]);
   const tsv = [header, ...rows].map(r => r.join('\t')).join('\n');
@@ -88,6 +92,10 @@ export function InvoiceLinesModal({ entries, rates, clientRates, vat, clientVat,
               Show hours
             </label>
             <label className="flex cursor-pointer items-center gap-2 text-sm text-fg-muted">
+              <Checkbox checked={showRate} onCheckedChange={(v) => setShowRate(!!v)} />
+              Show rate
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-fg-muted">
               <Checkbox checked={includeFree} onCheckedChange={(v) => setIncludeFree(!!v)} />
               Include complimentary work as €0 lines
             </label>
@@ -112,7 +120,7 @@ export function InvoiceLinesModal({ entries, rates, clientRates, vat, clientVat,
             <tr className="text-left">
               <th className={th}>Description</th>
               {showHours && <th className={`${th} text-right`}>Hours</th>}
-              <th className={`${th} text-right`}>Rate</th>
+              {showRate && <th className={`${th} text-right`}>Rate</th>}
               <th className={`${th} text-right`}>Net</th>
               {!netOnly && <>
                 <th className={`${th} text-right`}>VAT %</th>
@@ -133,7 +141,7 @@ export function InvoiceLinesModal({ entries, rates, clientRates, vat, clientVat,
                   )}
                 </td>
                 {showHours && <td className="whitespace-nowrap px-3 py-2.5 text-right align-top text-fg tnum">{qty(l)} h</td>}
-                <td className="whitespace-nowrap px-3 py-2.5 text-right align-top text-fg-subtle tnum">{l.free ? '—' : formatEUR(l.rate)}</td>
+                {showRate && <td className="whitespace-nowrap px-3 py-2.5 text-right align-top text-fg-subtle tnum">{l.free ? '—' : formatEUR(l.rate)}</td>}
                 <td className="whitespace-nowrap px-3 py-2.5 text-right align-top text-fg tnum">{formatEUR(l.net)}</td>
                 {!netOnly && <>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right align-top text-fg-subtle tnum">{l.vatPct}%</td>
@@ -143,7 +151,7 @@ export function InvoiceLinesModal({ entries, rates, clientRates, vat, clientVat,
               </tr>
             ))}
             {lines.length === 0 && (
-              <tr><td colSpan={(showHours ? 4 : 3) + (netOnly ? 0 : 3)} className="px-3 py-8 text-center text-fg-subtle">No billable lines for this filter.</td></tr>
+              <tr><td colSpan={2 + (showHours ? 1 : 0) + (showRate ? 1 : 0) + (netOnly ? 0 : 3)} className="px-3 py-8 text-center text-fg-subtle">No billable lines for this filter.</td></tr>
             )}
           </tbody>
           {lines.length > 0 && (
@@ -151,7 +159,7 @@ export function InvoiceLinesModal({ entries, rates, clientRates, vat, clientVat,
               <tr>
                 <td className="px-3 py-3 text-fg">Total</td>
                 {showHours && <td className="whitespace-nowrap px-3 py-3 text-right text-fg tnum">{dec(totalHours)} h</td>}
-                <td></td>
+                {showRate && <td></td>}
                 <td className="whitespace-nowrap px-3 py-3 text-right text-fg tnum">{formatEUR(totalNet)}</td>
                 {!netOnly && <>
                   <td></td>
